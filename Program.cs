@@ -150,6 +150,26 @@ class Bot
                                         return;
                                     }
 
+                                    if (message.Text == "Позвони мне!")
+                                    {
+                                        await botClient.SendMessage(
+                                            chat.Id,
+                                            "Хорошо, присылай номер!",
+                                            replyParameters: message);
+
+                                        return;
+                                    }
+
+                                    if (message.Text == "Напиши моему соседу!")
+                                    {
+                                        await botClient.SendMessage(
+                                            chat.Id,
+                                            "А самому что, трудно что-ли ?",
+                                            replyParameters: message.MessageId);
+
+                                        return;
+                                    }
+
                                     return;
                                 }
 

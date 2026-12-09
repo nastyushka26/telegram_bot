@@ -6,39 +6,61 @@ using Telegram.Bot.Types.Enums;
 using Telegram.Bot.Types.ReplyMarkups;
 using static Telegram.Bot.TelegramBotClient;
 using DotNetEnv;
+using System.Text.Json;
+using System.Diagnostics.Tracing;
 
 class Bot
 {
-    // Это клиент для работы с Telegram Bot API, который позволяет отправлять сообщения, управлять ботом, подписываться на обновления и многое другое.
-    private static ITelegramBotClient _botClient;
+    // клиент для работы с Telegram Bot API
+    private static ITelegramBotClient botClient;
 
-    // Это объект с настройками работы бота. Здесь мы будем указывать, какие типы Update мы будем получать, Timeout бота и так далее.
-    private static ReceiverOptions _receiverOptions;
+    // объект с настройками работы бота
+    private static ReceiverOptions receiverOptions;
+
+    private class Word
+    {
+        public string word {  get; set; }
+        public string[] translation { get; set; }
+        public string example { get; set; }
+        public Word(string word, string[] translation, string example)
+        {
+            this.word = word;
+            this.translation = translation;
+            this.example = example;
+        }
+    }
+
+    private static List<Word> words;
 
     static async Task Main()
     {
-        // Загружаем переменные из файла .env
+        // берем массив слов с переводом и примером из json (может потом переделаю на бд)
+        words = JsonSerializer.Deserialize<List<Word>>(File.ReadAllText("words.json"));
+
+        // загружаю переменные из файла .env
         Env.Load();
         string boToken = Environment.GetEnvironmentVariable("BOT_TOKEN");
-        _botClient = new TelegramBotClient(boToken); // Присваиваем нашей переменной значение, в параметре передаем Token, полученный от BotFather
-        _receiverOptions = new ReceiverOptions // Также присваем значение настройкам бота
+        botClient = new TelegramBotClient(boToken); 
+        receiverOptions = new ReceiverOptions
         {
-            AllowedUpdates = new[] // Тут указываем типы получаемых Update`ов, о них подробнее расказано тут https://core.telegram.org/bots/api#update
+            AllowedUpdates = new[] // типы получаемых Update`ов
             {
-                UpdateType.Message, // Сообщения (текст, фото/видео, голосовые/видео сообщения и т.д.)
+                // Сообщения (текст, фото/видео, голосовые/видео сообщения и т.д.)
+                UpdateType.Message, 
+                // обработчик нажатия inline-кнопок
+                UpdateType.CallbackQuery,
             },
-            // Параметр, отвечающий за обработку сообщений, пришедших за то время, когда ваш бот был оффлайн
-            // True - не обрабатывать, False (стоит по умолчанию) - обрабаывать
-            DropPendingUpdates = true,
+            // False - обработать прешедшие (пока бот был оффлайн) сообщения
+            DropPendingUpdates = false,
         };
 
         using var cts = new CancellationTokenSource();
 
         // UpdateHander - обработчик приходящих Update`ов
         // ErrorHandler - обработчик ошибок, связанных с Bot API
-        _botClient.StartReceiving(UpdateHandler, ErrorHandler, _receiverOptions, cts.Token); // Запускаем бота
+        botClient.StartReceiving(UpdateHandler, ErrorHandler, receiverOptions, cts.Token); // Запускаем бота
 
-        var me = await _botClient.GetMe(); // Создаем переменную, в которую помещаем информацию о нашем боте.
+        var me = await botClient.GetMe(); // Создаем переменную, в которую помещаем информацию о нашем боте.
         Console.WriteLine($"{me.FirstName} запущен!");
 
         await Task.Delay(-1); // Устанавливаем бесконечную задержку, чтобы наш бот работал постоянно
@@ -46,17 +68,17 @@ class Bot
 
     private static async Task UpdateHandler(ITelegramBotClient botClient, Update update, CancellationToken cancellationToken)
     {
+        Random random = new Random();
         var replyKeyboard = new ReplyKeyboardMarkup(
             new List<KeyboardButton[]>()
             {
+                //new KeyboardButton[]
+                //{
+                //    new KeyboardButton("Мой прогресс"),
+                //},
                 new KeyboardButton[]
                 {
-                    new KeyboardButton("Начать заново"),
-                    new KeyboardButton("Мой прогресс"),
-                },
-                new KeyboardButton[]
-                {
-                    new KeyboardButton("Новые слова"),
+                    new KeyboardButton("Новое слово"),
                     new KeyboardButton("Викторина"),
                 },
             })
@@ -71,8 +93,8 @@ class Bot
             {
                 new InlineKeyboardButton[] // тут создаем массив кнопок
                 {
-                    InlineKeyboardButton.WithCallbackData("Ой, нет, случайно нажал(а)!", "button1"),
-                    InlineKeyboardButton.WithCallbackData("Да, уверен(а)!", "button2"),
+                    InlineKeyboardButton.WithCallbackData("Нет, случайно нажал(а)!", "dntStart"),
+                    InlineKeyboardButton.WithCallbackData("Да, уверен(а)!", "start"),
                 },
             }
         );
@@ -112,17 +134,17 @@ class Bot
                                 return;
                             }
 
-                            if (message.Text == "Начать заново")
+                            if (message.Text.ToLower() == "начать заново")
                             {
                                 await botClient.SendMessage(
                                     chat.Id,
-                                    "Ты уверен, что хочешь начать заново?",
+                                    "Ты уверен(а), что хочешь начать заново?",
                                     replyMarkup: inlineKeyboard
                                 ); // Все клавиатуры передаются в параметр replyMarkup
                                 return;
                             }
 
-                            if (message.Text == "Мой прогресс")
+                            if (message.Text.ToLower() == "мой прогресс")
                             {
                                 await botClient.SendMessage(
                                     chat.Id,
@@ -131,15 +153,22 @@ class Bot
                                 return;
                             }
 
-                            if (message.Text == "Новые слова")
+                            if (message.Text.ToLower() == "новое слово")
                             {
+                                int index = random.Next(0, words.Count);
+                                string translation = "";
+                                for (int i = 0; i < words[index].translation.Length; i++)
+                                {
+                                    translation += words[index].translation[i] + " ";
+                                }
                                 await botClient.SendMessage(
                                     chat.Id,
-                                    "Слово: pineapple"
+                                    $"Слово: {words[index].word}\nПеревод: {translation}" +
+                                    $"\nПример использования:\n{words[index].example}"
                                 );
                                 return;
                             }
-                            if (message.Text == "Викторина")
+                            if (message.Text.ToLower() == "викторина")
                             {
                                 await botClient.SendMessage(
                                     chat.Id,
@@ -158,6 +187,40 @@ class Bot
                             return;
                         }
                     }
+                }
+                case UpdateType.CallbackQuery:
+                {
+                    var callBack = update.CallbackQuery;
+                    var button = callBack.Data;
+                    var chat = callBack.Message.Chat;
+                    var user = callBack.Message.From;
+                    Console.WriteLine($"Inline query received: {button}");
+                    //var button = inlineQuery.Query;
+                    if (button == "dntStart")
+                    {
+                        await botClient.AnswerCallbackQuery(callBack.Id);
+                        await botClient.EditMessageReplyMarkup(
+                            chat.Id,
+                            callBack.Message.Id,
+                            replyMarkup: null
+                        );
+                        await botClient.SendMessage(chat.Id, "Ура, продолжим дальше!");
+                        return;
+                    }
+                    if (button == "start")
+                    {
+                        await botClient.AnswerCallbackQuery(callBack.Id);
+                        await botClient.EditMessageReplyMarkup(
+                            chat.Id,
+                            callBack.Message.Id,
+                            replyMarkup: null
+                        );
+                        await botClient.SendMessage(chat.Id, "Хорошо, начнем заново!");
+                
+                        return;
+                    }
+                    
+                    return;
                 }
             }
         }

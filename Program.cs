@@ -46,6 +46,37 @@ class Bot
 
     private static async Task UpdateHandler(ITelegramBotClient botClient, Update update, CancellationToken cancellationToken)
     {
+        var replyKeyboard = new ReplyKeyboardMarkup(
+            new List<KeyboardButton[]>()
+            {
+                new KeyboardButton[]
+                {
+                    new KeyboardButton("Начать заново"),
+                    new KeyboardButton("Мой прогресс"),
+                },
+                new KeyboardButton[]
+                {
+                    new KeyboardButton("Новые слова"),
+                    new KeyboardButton("Викторина"),
+                },
+            })
+        {  // автоматическое изменение размера клавиатуры, если не стоит true,
+           // тогда клавиатура растягивается 
+            ResizeKeyboard = true
+        };
+
+        // Тут создаем нашу клавиатуру
+        var inlineKeyboard = new InlineKeyboardMarkup(
+            new List<InlineKeyboardButton[]>()
+            {
+                new InlineKeyboardButton[] // тут создаем массив кнопок
+                {
+                    InlineKeyboardButton.WithCallbackData("Ой, нет, случайно нажал(а)!", "button1"),
+                    InlineKeyboardButton.WithCallbackData("Да, уверен(а)!", "button2"),
+                },
+            }
+        );
+
         // Обязательно ставим блок try-catch, чтобы наш бот не "падал" в случае каких-либо ошибок
         try
         {
@@ -53,136 +84,81 @@ class Bot
             switch (update.Type)
             {
                 case UpdateType.Message:
+                {
+                    // эта переменная будет содержать в себе все связанное с сообщениями
+                    var message = update.Message;
+                    var user = message.From;
+
+                    // Выводим на экран то, что пишут нашему боту, а также небольшую информацию об отправителе
+                    Console.WriteLine($"{user.FirstName} ({user.Id}) написал сообщение: {message.Text}");
+
+                    // Chat - содержит всю информацию о чате
+                    var chat = message.Chat;
+                    // Добавляем проверку на тип Message
+                    switch (message.Type)
                     {
-                        // эта переменная будет содержать в себе все связанное с сообщениями
-                        var message = update.Message;
-
-                        // From - это от кого пришло сообщение
-                        var user = message.From;
-
-                        // Выводим на экран то, что пишут нашему боту, а также небольшую информацию об отправителе
-                        Console.WriteLine($"{user.FirstName} ({user.Id}) написал сообщение: {message.Text}");
-
-                        // Chat - содержит всю информацию о чате
-                        var chat = message.Chat;
-
-                        // Добавляем проверку на тип Message
-                        switch (message.Type)
+                        // текстовый тип сообщения
+                        case MessageType.Text:
                         {
-                            // Тут понятно, текстовый тип
-                            case MessageType.Text:
-                                {
-                                    // тут обрабатываем команду /start, остальные аналогично
-                                    if (message.Text == "/start")
-                                    {
-                                        await botClient.SendMessage(
-                                            chat.Id,
-                                            "Выбери клавиатуру:\n" +
-                                            "/inline\n" +
-                                            "/reply\n");
-                                        return;
-                                    }
+                            // обрабатываем команду /start
+                            if (message.Text == "/start")
+                            {
+                                await botClient.SendMessage(
+                                    chat.Id,
+                                    "Добро пожаловать! Бот для изучения английского языка \"Woody English\" постарается тебе помочь с освоением! Выбери с чего начать:",
+                                    replyMarkup: replyKeyboard
+                                ); // передаем клавиатуру в параметр replyMarkup
 
-                                    if (message.Text == "/inline")
-                                    {
-                                        // Тут создаем нашу клавиатуру
-                                        var inlineKeyboard = new InlineKeyboardMarkup(
-                                            new List<InlineKeyboardButton[]>() // здесь создаем лист (массив), который содрежит в себе массив из класса кнопок
-                                            {
-                                        // Каждый новый массив - это дополнительные строки,
-                                        // а каждая дополнительная строка (кнопка) в массиве - это добавление ряда
+                                return;
+                            }
 
-                                        new InlineKeyboardButton[] // тут создаем массив кнопок
-                                        {
-                                            InlineKeyboardButton.WithUrl("Это кнопка с сайтом", "https://www.google.com/"),
-                                            InlineKeyboardButton.WithCallbackData("А это просто кнопка", "button1"),
-                                        },
-                                        new InlineKeyboardButton[]
-                                        {
-                                            InlineKeyboardButton.WithCallbackData("Тут еще одна", "button2"),
-                                            InlineKeyboardButton.WithCallbackData("И здесь", "button3"),
-                                        },
-                                            });
+                            if (message.Text == "Начать заново")
+                            {
+                                await botClient.SendMessage(
+                                    chat.Id,
+                                    "Ты уверен, что хочешь начать заново?",
+                                    replyMarkup: inlineKeyboard
+                                ); // Все клавиатуры передаются в параметр replyMarkup
+                                return;
+                            }
 
-                                        await botClient.SendMessage(
-                                            chat.Id,
-                                            "Это inline клавиатура!",
-                                            replyMarkup: inlineKeyboard); // Все клавиатуры передаются в параметр replyMarkup
+                            if (message.Text == "Мой прогресс")
+                            {
+                                await botClient.SendMessage(
+                                    chat.Id,
+                                    "Твой прогресс:"
+                                );
+                                return;
+                            }
 
-                                        return;
-                                    }
+                            if (message.Text == "Новые слова")
+                            {
+                                await botClient.SendMessage(
+                                    chat.Id,
+                                    "Слово: pineapple"
+                                );
+                                return;
+                            }
+                            if (message.Text == "Викторина")
+                            {
+                                await botClient.SendMessage(
+                                    chat.Id,
+                                    "Отлично!\nВыбери правильный вариант ответа:"
+                                );
+                                return;
+                            }
+                            return;
+                        }
 
-                                    if (message.Text == "/reply")
-                                    {
-                                        // Тут все аналогично Inline клавиатуре, только меняются классы
-                                        // НО! Тут потребуется дополнительно указать один параметр, чтобы
-                                        // клавиатура выглядела нормально, а не как абы что
-
-                                        var replyKeyboard = new ReplyKeyboardMarkup(
-                                            new List<KeyboardButton[]>()
-                                            {
-                                        new KeyboardButton[]
-                                        {
-                                            new KeyboardButton("Привет!"),
-                                            new KeyboardButton("Пока!"),
-                                        },
-                                        new KeyboardButton[]
-                                        {
-                                            new KeyboardButton("Позвони мне!")
-                                        },
-                                        new KeyboardButton[]
-                                        {
-                                            new KeyboardButton("Напиши моему соседу!")
-                                        }
-                                            })
-                                        {
-                                            // автоматическое изменение размера клавиатуры, если не стоит true,
-                                            // тогда клавиатура растягивается чуть ли не до луны,
-                                            // проверить можете сами
-                                            ResizeKeyboard = true,
-                                        };
-
-                                        await botClient.SendMessage(
-                                            chat.Id,
-                                            "Это reply клавиатура!",
-                                            replyMarkup: replyKeyboard); // опять передаем клавиатуру в параметр replyMarkup
-
-                                        return;
-                                    }
-
-                                    if (message.Text == "Позвони мне!")
-                                    {
-                                        await botClient.SendMessage(
-                                            chat.Id,
-                                            "Хорошо, присылай номер!",
-                                            replyParameters: message);
-
-                                        return;
-                                    }
-
-                                    if (message.Text == "Напиши моему соседу!")
-                                    {
-                                        await botClient.SendMessage(
-                                            chat.Id,
-                                            "А самому что, трудно что-ли ?",
-                                            replyParameters: message.MessageId);
-
-                                        return;
-                                    }
-
-                                    return;
-                                }
-
-                            // Добавил default , чтобы показать вам разницу типов Message
-                            default:
-                                {
-                                    await botClient.SendMessage(
-                                        chat.Id,
-                                        "Используй только текст!");
-                                    return;
-                                }
+                    default:
+                        {
+                            await botClient.SendMessage(
+                                chat.Id,
+                                "Используй только текст!");
+                            return;
                         }
                     }
+                }
             }
         }
         catch (Exception ex)

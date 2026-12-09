@@ -29,8 +29,25 @@ class Bot
             this.example = example;
         }
     }
-
     private static List<Word> words;
+
+    //static ChatId PollChatID = null;
+    //static int PollMessageID = 0;
+    //static bool PollStarted = false;
+
+    public static string quizQuestion = "Какое слово переводистся как: ?";
+    public static readonly InputPollOption[] quizAnswers = new InputPollOption[4];
+    public const bool IsAnonymous = false;
+
+    public const PollType botQuizType = PollType.Quiz;
+    public const bool IsMultiple = false;
+    public static readonly DateTime? CloseDate = null;
+
+    public const int quizTime = 60; // 1m
+    public int CorrectOptionId = 0; 
+    public const string Explaination = "Unknown";
+
+    public static Poll LastPollData = null;
 
     static async Task Main()
     {
@@ -68,6 +85,8 @@ class Bot
 
     private static async Task UpdateHandler(ITelegramBotClient botClient, Update update, CancellationToken cancellationToken)
     {
+
+
         Random random = new Random();
         var replyKeyboard = new ReplyKeyboardMarkup(
             new List<KeyboardButton[]>()
@@ -156,24 +175,63 @@ class Bot
                             if (message.Text.ToLower() == "новое слово")
                             {
                                 int index = random.Next(0, words.Count);
-                                string translation = "";
-                                for (int i = 0; i < words[index].translation.Length; i++)
+                                string translation = words[index].translation[0];
+                                for (int i = 1; i < words[index].translation.Length; i++)
                                 {
-                                    translation += words[index].translation[i] + " ";
+                                    translation += ", " + words[index].translation[i];
                                 }
                                 await botClient.SendMessage(
                                     chat.Id,
-                                    $"Слово: {words[index].word}\nПеревод: {translation}" +
-                                    $"\nПример использования:\n{words[index].example}"
+                                    $"🔍 <b>Слово</b>: {words[index].word}\n\n🤩 <b>Перевод</b>:\n<i>{translation}</i>" +
+                                    $"\n\n👇 <b>Пример использования</b>:\n<blockquote>{words[index].example}</blockquote>",
+                                    parseMode: ParseMode.Html
                                 );
                                 return;
                             }
                             if (message.Text.ToLower() == "викторина")
                             {
-                                await botClient.SendMessage(
-                                    chat.Id,
-                                    "Отлично!\nВыбери правильный вариант ответа:"
-                                );
+                                int index = random.Next(0, words.Count);
+                                int answerIndex = random.Next(0, 4);
+                                quizAnswers[answerIndex] = words[index].word;
+
+                                string translation = words[index].translation[0];
+                                for (int i = 1; i < words[index].translation.Length; i++)
+                                {
+                                    translation += ", " + words[index].translation[i];
+                                }
+                                quizQuestion = $"🧠 Какое из слов переводится как:\n{translation}?";
+                                for (int i = 0; i < answerIndex; i++)
+                                {
+                                    int optIndex = random.Next(0, 26);
+                                    while (optIndex == index)
+                                    {
+                                        optIndex = random.Next(0, 26);
+                                    }
+                                    quizAnswers[i] = words[optIndex].word;
+                                }
+                                for (int i = answerIndex+1; i < 4; i++)
+                                {
+                                    int optIndex = random.Next(0, 26);
+                                    while (optIndex == index)
+                                    {
+                                        optIndex = random.Next(0, 26);
+                                    }
+                                    quizAnswers[i] = words[optIndex].word;
+                                }
+                                //await botClient.SendMessage(
+                                //    chat.Id,
+                                //    "Отлично!\nВыбери правильный вариант ответа:"
+                                //);
+
+                                await botClient.SendPoll(
+                                    chat.Id, 
+                                    quizQuestion, 
+                                    quizAnswers, 
+                                    IsAnonymous, 
+                                    PollType.Quiz, 
+                                    false, 
+                                    new int[] { answerIndex });
+
                                 return;
                             }
                             return;
